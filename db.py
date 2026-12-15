@@ -1,10 +1,16 @@
 import os
+import re
 import sqlite3
 import libsql
 
 DB_PATH = os.getenv("MARKET_DB_PATH", "/tmp/forever_market.db")
 TURSO_URL = os.getenv("TURSO_DATABASE_URL", "").strip()
 TURSO_TOKEN = os.getenv("TURSO_AUTH_TOKEN", "").strip()
+
+_INSERT_VALUES_RE = re.compile(
+    r"^\s*(INSERT\s+(?:OR\s+\w+\s+)?INTO\s+[^(]+\([^)]+\)\s*VALUES)\s*(\(\s*\?(?:\s*,\s*\?)*\s*\))\s*;?\s*$",
+    re.IGNORECASE | re.DOTALL,
+)
 
 
 class _HybridRow:
@@ -33,7 +39,24 @@ class DictCursorWrapper:
         return self
 
     def executemany(self, sql: str, seq_of_params):
-        self._cur.executemany(sql, [tuple(p) for p in seq_of_params])
+        rows = [tuple(p) for p in seq_of_params]
+        if not rows:
+            return self
+
+        match = _INSERT_VALUES_RE.match(sql)
+        if match:
+            prefix, single_tuple = match.group(1), match.group(2)
+            cols_per_row = len(rows[0])
+            # Keep total bound parameters per query safely under 900
+            chunk_size = max(1, min(100, 850 // max(1, cols_per_row)))
+            for i in range(0, len(rows), chunk_size):
+                chunk = rows[i : i + chunk_size]
+                placeholders = ", ".join([single_tuple] * len(chunk))
+                flat_params = [val for row in chunk for val in row]
+                self._cur.execute(f"{prefix} {placeholders}", flat_params)
+            return self
+
+        self._cur.executemany(sql, rows)
         return self
 
     def executescript(self, sql: str):
