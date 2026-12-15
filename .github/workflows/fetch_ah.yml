@@ -12,13 +12,13 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           cache: 'pip'
@@ -37,4 +37,4 @@ jobs:
           WOW_REGION: ${{ vars.WOW_REGION || 'us' }}
           WOW_RULESET_ID: ${{ vars.WOW_RULESET_ID || '2' }}
           WOW_LOCALE: ${{ vars.WOW_LOCALE || 'en_US' }}
-        run: python forever_ah_fetcher.py --once
+        run: python -u forever_ah_fetcher.py --once
