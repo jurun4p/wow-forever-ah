@@ -6,6 +6,7 @@ import libsql
 DB_PATH = os.getenv("MARKET_DB_PATH", "/tmp/forever_market.db")
 TURSO_URL = os.getenv("TURSO_DATABASE_URL", "").strip()
 TURSO_TOKEN = os.getenv("TURSO_AUTH_TOKEN", "").strip()
+MAX_INSERT_PARAMS = int(os.getenv("TURSO_MAX_INSERT_PARAMS", "3000"))
 
 _INSERT_VALUES_RE = re.compile(
     r"^\s*(INSERT\s+(?:OR\s+\w+\s+)?INTO\s+[^(]+\([^)]+\)\s*VALUES)\s*(\(\s*\?(?:\s*,\s*\?)*\s*\))\s*;?\s*$",
@@ -31,8 +32,9 @@ class _HybridRow:
 
 
 class DictCursorWrapper:
-    def __init__(self, cursor):
+    def __init__(self, cursor, autocommit_mode: bool = False):
         self._cur = cursor
+        self._autocommit_mode = autocommit_mode
 
     def execute(self, sql: str, params=()):
         self._cur.execute(sql, tuple(params) if params else ())
@@ -47,8 +49,8 @@ class DictCursorWrapper:
         if match:
             prefix, single_tuple = match.group(1), match.group(2)
             cols_per_row = len(rows[0])
-            # Keep total bound parameters per query safely under 900
-            chunk_size = max(1, min(100, 850 // max(1, cols_per_row)))
+            param_cap = max(cols_per_row, MAX_INSERT_PARAMS)
+            chunk_size = max(1, min(250, param_cap // max(1, cols_per_row)))
             for i in range(0, len(rows), chunk_size):
                 chunk = rows[i : i + chunk_size]
                 placeholders = ", ".join([single_tuple] * len(chunk))
@@ -87,11 +89,12 @@ class DictCursorWrapper:
 
 
 class TursoConnWrapper:
-    def __init__(self, raw_conn):
+    def __init__(self, raw_conn, autocommit_mode: bool = False):
         self._conn = raw_conn
+        self._autocommit_mode = autocommit_mode
 
     def cursor(self):
-        return DictCursorWrapper(self._conn.cursor())
+        return DictCursorWrapper(self._conn.cursor(), autocommit_mode=self._autocommit_mode)
 
     def execute(self, sql: str, params=()):
         return self.cursor().execute(sql, params)
@@ -124,7 +127,7 @@ def get_db_connection():
             auth_token=TURSO_TOKEN,
             isolation_level=None,
         )
-        return TursoConnWrapper(raw)
+        return TursoConnWrapper(raw, autocommit_mode=True)
 
     conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row

@@ -2,8 +2,11 @@ name: Fetch WoW Forever AH
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: wow-forever-ah-fetch
@@ -12,13 +15,13 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
           cache: 'pip'
@@ -37,4 +40,8 @@ jobs:
           WOW_REGION: ${{ vars.WOW_REGION || 'us' }}
           WOW_RULESET_ID: ${{ vars.WOW_RULESET_ID || '2' }}
           WOW_LOCALE: ${{ vars.WOW_LOCALE || 'en_US' }}
+          WOW_HOUSE_IDS: ${{ vars.WOW_HOUSE_IDS || '' }}
+          ITEM_SYNC_BATCH_LIMIT: ${{ vars.ITEM_SYNC_BATCH_LIMIT || '150' }}
+          SKIP_DB_INIT: ${{ vars.SKIP_DB_INIT || '1' }}
+          TURSO_MAX_INSERT_PARAMS: ${{ vars.TURSO_MAX_INSERT_PARAMS || '3000' }}
         run: python -u forever_ah_fetcher.py --once
