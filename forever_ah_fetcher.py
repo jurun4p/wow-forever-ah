@@ -245,7 +245,7 @@ def fetch_forever_market(region: str, ruleset_id: int, token: str) -> dict:
     }
 
 
-def save_snapshot_to_db(conn: sqlite3.Connection, snapshot: dict) -> int:
+def save_snapshot_to_db(conn, snapshot: dict) -> int:
     region = snapshot["region"]
     ruleset_id = snapshot["ruleset_id"]
     observed_ts = snapshot["observed_ts"]
@@ -390,7 +390,7 @@ def save_snapshot_to_db(conn: sqlite3.Connection, snapshot: dict) -> int:
 
 
 def sync_missing_item_names(
-    conn: sqlite3.Connection,
+    conn,
     region: str,
     token: str,
     batch_limit: int = 500,
