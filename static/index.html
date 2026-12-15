@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WoW: Forever Server & Faction AH Terminal</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="topbar__title">WoW: Forever AH Market Terminal</h1>
+    <div class="toolbar">
+      <input id="searchInput" class="input-search" type="text" placeholder="Search item name or ID..." />
+      <select id="marketTypeFilter">
+        <option value="" selected>All Markets</option>
+        <option value="regular">Regular Auctions</option>
+        <option value="commodity">Commodities</option>
+      </select>
+      <select id="windowFilter">
+        <option value="6">Last 6h</option>
+        <option value="24" selected>Last 24h</option>
+        <option value="72">Last 72h</option>
+        <option value="168">Last 7d</option>
+      </select>
+      <label class="flip-pill" title="Filter items where Floor buyout is below after-cut VWAP">
+        <input id="flipsOnlyToggle" type="checkbox" />
+        <span>Flips Only</span>
+        <select id="minFlipMargin" class="flip-pill__select" title="Minimum Net Flip ROI %">
+          <option value="0" selected>&gt; 0%</option>
+          <option value="10">&gt; 10%</option>
+          <option value="25">&gt; 25%</option>
+          <option value="50">&gt; 50%</option>
+          <option value="100">&gt; 100%</option>
+        </select>
+      </label>
+      <label class="toggle-control">
+        <input id="soldOutToggle" type="checkbox" checked /> Show Sold Out (0)
+      </label>
+      <select id="sortFilter">
+        <option value="demand:desc" selected>Sort: Demand/hr (High to Low)</option>
+        <option value="flip_pct:desc">Sort: Flip Margin (High to Low)</option>
+        <option value="flip_pct:asc">Sort: Flip Margin (Low to High)</option>
+        <option value="demand:asc">Sort: Demand/hr (Low to High)</option>
+        <option value="floor:asc">Sort: Floor (Low to High)</option>
+        <option value="floor:desc">Sort: Floor (High to Low)</option>
+        <option value="vwap:desc">Sort: VWAP (High to Low)</option>
+        <option value="vwap:asc">Sort: VWAP (Low to High)</option>
+        <option value="window_pct:desc">Sort: Window % (High to Low)</option>
+        <option value="window_pct:asc">Sort: Window % (Low to High)</option>
+        <option value="supply:desc">Sort: Supply (High to Low)</option>
+        <option value="supply:asc">Sort: Supply (Low to High)</option>
+        <option value="item:asc">Sort: Item (A to Z)</option>
+        <option value="item:desc">Sort: Item (Z to A)</option>
+      </select>
+      <button id="refreshBtn">Refresh</button>
+    </div>
+  </header>
+
+  <nav class="nav-stack" id="navStack" aria-label="Server Ruleset and Faction">
+    <div class="tab-row">
+      <span class="tab-row__label">Server</span>
+      <div class="tab-row" id="rulesetTabs"></div>
+    </div>
+    <div class="tab-row">
+      <span class="tab-row__label">Faction</span>
+      <div class="tab-row" id="factionTabs"></div>
+    </div>
+  </nav>
+
+  <main class="market-grid">
+    <section class="card">
+      <div class="card__header">
+        <span class="card__title" id="tableTitle">Top Movers</span>
+        <span class="muted" id="moversMeta">Net margin after 5% faction / 15% neutral AH cut</span>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="item">Item<span class="sort-arrow"></span></th>
+              <th class="sortable" data-sort="floor">Floor<span class="sort-arrow"></span></th>
+              <th class="sortable" data-sort="vwap">VWAP<span class="sort-arrow"></span></th>
+              <th class="sortable" data-sort="flip_pct" title="Net ROI after AH cut if bought at Floor and sold at VWAP">Flip %<span class="sort-arrow"></span></th>
+              <th class="sortable" data-sort="window_pct">Window %<span class="sort-arrow"></span></th>
+              <th class="sortable" data-sort="supply">Supply<span class="sort-arrow"></span></th>
+              <th class="sortable" data-sort="demand">Demand/hr<span class="sort-arrow"></span></th>
+            </tr>
+          </thead>
+          <tbody id="moversBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__header">
+        <div>
+          <div class="card__title" id="chartTitle">Select an item</div>
+          <div class="muted" id="chartSubtitle">Price (VWAP & Floor) vs. Active Supply & Demand Score</div>
+        </div>
+        <input id="manualItemId" class="input-item-id" type="number" placeholder="Item ID..." />
+      </div>
+
+      <div class="xfaction-panel">
+        <div class="xfaction-panel__header">
+          <span class="xfaction-panel__title" id="xfactionTitle">Cross-Faction Price Comparison</span>
+          <span class="xfaction-panel__arb" id="xfactionArbBadge">Select an item to compare factions</span>
+        </div>
+        <div class="table-scroll">
+          <table class="xfaction-table">
+            <thead>
+              <tr>
+                <th>Faction AH (Cut)</th>
+                <th>Floor Buyout</th>
+                <th>VWAP</th>
+                <th>Supply</th>
+                <th>Demand/hr</th>
+              </tr>
+            </thead>
+            <tbody id="xfactionBody">
+              <tr><td colspan="5" class="muted cell-center">Waiting for item selection...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <canvas id="priceChart"></canvas>
+      </div>
+      <div class="chart-box chart-box--compact">
+        <canvas id="supplyDemandChart"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <section class="schedule-section">
+    <div class="card">
+      <div class="card__header">
+        <div>
+          <div class="card__title" id="scheduleTitle">Weekly AH Activity & Buy / Sell Timing (30-Day History)</div>
+          <div class="muted" id="scheduleSubtitle">Local time · Peak demand hours = best time to SELL · Lowest floor & highest supply hours = best time to BUY</div>
+        </div>
+        <div class="toolbar">
+          <select id="scheduleScope">
+            <option value="market" selected>Scope: Whole Market</option>
+            <option value="item">Scope: Selected Item Only</option>
+          </select>
+          <select id="scheduleDays">
+            <option value="7">Window: 7 Days</option>
+            <option value="14">Window: 14 Days</option>
+            <option value="30" selected>Window: 30 Days (1 Month)</option>
+          </select>
+          <select id="heatmapMetric">
+            <option value="demand" selected>Heatmap: Demand/hr (Sell Activity)</option>
+            <option value="vwap">Heatmap: Avg VWAP (Price Peak)</option>
+            <option value="supply">Heatmap: Active Supply (Buy Window)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="schedule-grid">
+        <div class="table-scroll">
+          <table class="heatmap-table" id="heatmapTable"></table>
+          <div class="legend-bar">
+            <span>Intensity:</span>
+            <span class="legend-chip legend-chip--quiet">Quiet</span>
+            <span class="legend-chip legend-chip--mid">Moderate</span>
+            <span class="legend-chip legend-chip--peak">Peak Active</span>
+            <span class="muted">Hover any hour cell for exact stats</span>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Day (7-Day Cycle)</th>
+                <th>Best Time to BUY</th>
+                <th>Best Time to SELL</th>
+                <th>Peak Demand/hr</th>
+                <th>Avg VWAP</th>
+              </tr>
+            </thead>
+            <tbody id="dailyScheduleBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</body>
+</html>
