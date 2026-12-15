@@ -3,9 +3,9 @@ import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
-
 CLIENT_ID = os.getenv("BNET_CLIENT_ID", "602eaacde33e4e219f9d45c0597e89e2")
 CLIENT_SECRET = os.getenv("BNET_CLIENT_SECRET", "A6pkm2lZ5S6B2T45T7zapQTPGG68Dodn")
+
 REGION = os.getenv("WOW_REGION", "us").lower()
 LOCALE = os.getenv("WOW_LOCALE", "en_US")
 DB_PATH = os.getenv("MARKET_DB_PATH", "forever_market.db")
