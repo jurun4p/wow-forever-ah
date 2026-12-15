@@ -37,4 +37,4 @@ jobs:
           WOW_REGION: ${{ vars.WOW_REGION || 'us' }}
           WOW_RULESET_ID: ${{ vars.WOW_RULESET_ID || '2' }}
           WOW_LOCALE: ${{ vars.WOW_LOCALE || 'en_US' }}
-        run: python forever_ah_fetcher.py --once
+        run: python -u forever_ah_fetcher.py --once
